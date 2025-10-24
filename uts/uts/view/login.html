@@ -1,0 +1,43 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8">
+    <title>Login</title>
+  </head>
+  <body>
+    <h1>Login</h1>
+    <form id="login">
+      <label>Username: <input name="username" required></label><br>
+      <label>Password: <input name="password" type="password" required></label><br>
+      <button type="submit">Login</button>
+    </form>
+    <div id="status"></div>
+    <script>
+      // If user already has a valid token and is admin, redirect to admin dashboard
+      (async function(){
+        const token = localStorage.getItem('jwt');
+        if(token){
+          try{
+            const res = await fetch('/api/auth/me/', { headers: { 'Authorization': 'Bearer '+token } });
+            if(res.status===200){ const info = await res.json(); if(info.category==='admin'){ window.location.href='/ui/admin-dashboard/'; return; } }
+          }catch(e){ /* ignore */ }
+        }
+      })();
+
+      document.getElementById('login').addEventListener('submit', async (ev)=>{
+        ev.preventDefault();
+        const f = ev.target;
+        const res = await fetch('/api/auth/login/', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({username:f.username.value,password:f.password.value})});
+        const data = await res.json();
+        if(res.status===200){
+          localStorage.setItem('jwt', data.token);
+          // redirect admin to dashboard if admin
+          try{ const me = await fetch('/api/auth/me/', { headers: { 'Authorization': 'Bearer '+data.token } }); if(me.status===200){ const inf = await me.json(); if(inf.category==='admin'){ window.location.href='/ui/admin-dashboard/'; return; } } }catch(e){}
+          document.getElementById('status').innerText = 'Logged in. Token saved to localStorage.';
+        } else {
+          document.getElementById('status').innerText = 'Error: '+(data.error||JSON.stringify(data));
+        }
+      });
+    </script>
+  </body>
+</html>

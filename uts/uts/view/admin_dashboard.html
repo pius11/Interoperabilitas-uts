@@ -1,0 +1,87 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8">
+    <title>Admin Dashboard</title>
+    <style>table{border-collapse:collapse}td,th{border:1px solid #ccc;padding:6px}</style>
+  </head>
+  <body>
+    <h1>Admin Dashboard</h1>
+    <p>
+      <a href="/ui/">Back to UI</a>
+      &nbsp;|&nbsp;
+      <button id="logoutBtn">Logout</button>
+    </p>
+
+    <h2>Events</h2>
+    <div id="events-area"></div>
+
+    <h2>Participants</h2>
+    <div id="participants-area"></div>
+
+    <h2>Users</h2>
+    <div id="users-area"></div>
+
+    <script>
+      async function fetchJSON(url, options){
+        const token = localStorage.getItem('jwt');
+        options = options || {};
+        options.headers = options.headers || {};
+        if(token){ options.headers['Authorization'] = 'Bearer '+token; }
+        const res = await fetch(url, options);
+        const txt = await res.text();
+        try{ return {status: res.status, body: JSON.parse(txt)} }catch(e){ return {status: res.status, body: txt} }
+      }
+
+      async function loadEvents(){
+        const r = await fetchJSON('/api/events/list/');
+        const el = document.getElementById('events-area');
+        if(r.status!==200){ el.innerText = 'Error loading events'; return; }
+        const rows = r.body.events.map(e=>`<tr><td>${e.id}</td><td><input id='ev_title_${e.id}' value='${e.title}'></td><td><input id='ev_date_${e.id}' value='${e.date || ''}'></td><td><input id='ev_loc_${e.id}' value='${e.location}'></td><td><input id='ev_quota_${e.id}' type='number' value='${e.quota}'></td><td><button onclick='updateEvent(${e.id})'>Save</button> <button onclick='deleteEvent(${e.id})'>Delete</button></td></tr>`).join('');
+        el.innerHTML = `<table><tr><th>id</th><th>title</th><th>date</th><th>location</th><th>quota</th><th>actions</th></tr>${rows}</table>`;
+      }
+
+      async function loadParticipants(){
+        const r = await fetchJSON('/api/participants/list/');
+        const el = document.getElementById('participants-area');
+        if(r.status!==200){ el.innerText = 'Error or not authorized'; return; }
+        const rows = r.body.participants.map(p=>`<tr><td>${p.id}</td><td><input id='p_name_${p.id}' value='${p.name}'></td><td><input id='p_email_${p.id}' value='${p.email}'></td><td><input id='p_event_${p.id}' value='${p.event_id}'></td><td><button onclick='updateParticipant(${p.id})'>Save</button> <button onclick='deleteParticipant(${p.id})'>Delete</button></td></tr>`).join('');
+        el.innerHTML = `<table><tr><th>id</th><th>name</th><th>email</th><th>event_id</th><th>actions</th></tr>${rows}</table>`;
+      }
+
+      async function loadUsers(){
+        const r = await fetchJSON('/api/users/list/');
+        const el = document.getElementById('users-area');
+        if(r.status!==200){ el.innerText = 'Error or not authorized'; return; }
+        const rows = r.body.users.map(u=>`<tr><td>${u.id}</td><td>${u.username}</td><td><input id='u_email_${u.id}' value='${u.email||''}'></td><td><select id='u_cat_${u.id}'><option value='user' ${u.category==='user'?'selected':''}>user</option><option value='admin' ${u.category==='admin'?'selected':''}>admin</option></select></td><td><button onclick='updateUser(${u.id})'>Save</button> <button onclick='deleteUser(${u.id})'>Delete</button></td></tr>`).join('');
+        el.innerHTML = `<table><tr><th>id</th><th>username</th><th>email</th><th>category</th><th>actions</th></tr>${rows}</table>`;
+      }
+
+      async function updateEvent(id){
+        const payload = { title: document.getElementById('ev_title_'+id).value, date: document.getElementById('ev_date_'+id).value, location: document.getElementById('ev_loc_'+id).value, quota: parseInt(document.getElementById('ev_quota_'+id).value) };
+        const r = await fetchJSON(`/api/events/${id}/update/`, { method: 'PUT', body: JSON.stringify(payload), headers: {'Content-Type':'application/json'} });
+        if(r.status===200) loadEvents(); else alert('Error: '+JSON.stringify(r));
+      }
+
+      async function deleteEvent(id){ if(!confirm('Delete event '+id+'?')) return; const r = await fetchJSON(`/api/events/${id}/delete/`, { method:'DELETE' }); if(r.status===204) loadEvents(); else alert('Error: '+JSON.stringify(r)); }
+
+      async function updateParticipant(id){ const payload = { name: document.getElementById('p_name_'+id).value, email: document.getElementById('p_email_'+id).value, event_id: parseInt(document.getElementById('p_event_'+id).value) }; const r = await fetchJSON(`/api/participants/${id}/update/`, { method:'PUT', body: JSON.stringify(payload), headers:{'Content-Type':'application/json'} }); if(r.status===200) loadParticipants(); else alert('Error: '+JSON.stringify(r)); }
+
+      async function deleteParticipant(id){ if(!confirm('Delete participant '+id+'?')) return; const r = await fetchJSON(`/api/participants/${id}/delete/`, { method:'DELETE' }); if(r.status===204) loadParticipants(); else alert('Error: '+JSON.stringify(r)); }
+
+      async function updateUser(id){ const payload = { email: document.getElementById('u_email_'+id).value, category: document.getElementById('u_cat_'+id).value }; const r = await fetchJSON(`/api/users/${id}/update/`, { method:'PUT', body: JSON.stringify(payload), headers:{'Content-Type':'application/json'} }); if(r.status===200) loadUsers(); else alert('Error: '+JSON.stringify(r)); }
+
+      async function deleteUser(id){ if(!confirm('Delete user '+id+'?')) return; const r = await fetchJSON(`/api/users/${id}/delete/`, { method:'DELETE' }); if(r.status===204) loadUsers(); else alert('Error: '+JSON.stringify(r)); }
+
+      // logout handler
+      document.getElementById('logoutBtn').addEventListener('click', ()=>{
+        localStorage.removeItem('jwt');
+        // optionally remove other keys
+        window.location.href = '/ui/login/';
+      });
+
+      // initial
+      loadEvents(); loadParticipants(); loadUsers();
+    </script>
+  </body>
+</html>

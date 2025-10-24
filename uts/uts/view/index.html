@@ -1,0 +1,117 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8">
+    <title>Events UI</title>
+  </head>
+  <body>
+    <h2>Register</h2>
+    <form id="reg">
+      <label>Name: <input name="name" required></label><br>
+      <label>Email: <input name="email" type="email" required></label><br>
+      <label>Event ID: <input name="event_id" type="number" required></label><br>
+      <button type="submit">Register</button>
+    </form>
+
+    <h1>Events</h1>
+    <div id="events"></div>
+
+    <div id="admin-area" style="display:none; margin-top:20px;">
+      <h2>Admin: Create Event</h2>
+      <form id="create-event">
+        <label>Title: <input name="title" required></label><br>
+        <label>Date: <input name="date" type="date" required></label><br>
+        <label>Location: <input name="location" required></label><br>
+        <label>Quota: <input name="quota" type="number" required></label><br>
+        <button type="submit">Create Event</button>
+      </form>
+      <h2 style="margin-top:20px;">Admin: Participants</h2>
+      <div id="admin-participants"></div>
+    </div>
+
+    <script>
+      let isAdmin = false;
+
+      async function loadEvents(){
+        const res = await fetch('/api/events/list/');
+        const data = await res.json();
+        const el = document.getElementById('events');
+        // render as table
+        const rows = data.events.map(e => {
+          const actions = isAdmin ? `<button onclick="editEvent(${e.id})">Edit</button> <button onclick="deleteEvent(${e.id})">Delete</button>` : '';
+          return `<tr id="event-${e.id}"><td>${e.id}</td><td>${e.title}</td><td>${e.date||''}</td><td>${e.location}</td><td>${e.quota}</td><td>${actions}</td></tr>`;
+        }).join('');
+        el.innerHTML = `<table border="1" cellpadding="6"><thead><tr><th>Id</th><th>Title</th><th>Date</th><th>Location</th><th>Remaining Quota</th><th>Actions</th></tr></thead><tbody>${rows}</tbody></table>`;
+      }
+
+      async function editEvent(id){
+        const title = prompt('New title:');
+        if(title===null) return;
+        const date = prompt('New date (YYYY-MM-DD):');
+        const location = prompt('New location:');
+        const quota = prompt('New quota:');
+        const token = localStorage.getItem('jwt');
+        const payload = { title, date, location, quota: parseInt(quota) };
+        const res = await fetch(`/api/events/${id}/update/`, {method:'PUT', headers:{'Content-Type':'application/json','Authorization':'Bearer '+token}, body: JSON.stringify(payload)});
+        if(res.status===200){ alert('Updated'); loadEvents(); }
+        else { alert('Update failed'); }
+      }
+
+      async function deleteEvent(id){
+        if(!confirm('Delete event '+id+'?')) return;
+        const token = localStorage.getItem('jwt');
+        const res = await fetch(`/api/events/${id}/delete/`, {method:'DELETE', headers:{'Authorization':'Bearer '+token}});
+        if(res.status===204){ alert('Deleted'); loadEvents(); }
+        else { alert('Delete failed'); }
+      }
+
+      document.getElementById('reg').addEventListener('submit', async (ev)=>{
+        ev.preventDefault();
+        const f = ev.target;
+        const payload = { name: f.name.value, email: f.email.value, event_id: parseInt(f.event_id.value) };
+        const res = await fetch('/api/participants/register/', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload)});
+        if(res.status===201){ alert('Registered'); f.reset(); }
+        else { const txt = await res.text(); alert('Error: '+txt); }
+      });
+
+      // Admin: create event using JWT stored in localStorage
+      document.getElementById('create-event').addEventListener('submit', async (ev)=>{
+        ev.preventDefault();
+        const token = localStorage.getItem('jwt');
+        if(!token){ alert('Admin token missing. Login first.'); return; }
+        const f = ev.target;
+        const payload = { title: f.title.value, date: f.date.value, location: f.location.value, quota: parseInt(f.quota.value) };
+        const res = await fetch('/api/events/create/', {method:'POST', headers:{'Content-Type':'application/json', 'Authorization': 'Bearer '+token}, body: JSON.stringify(payload)});
+        if(res.status===201){ alert('Event created'); f.reset(); loadEvents(); }
+        else { const txt = await res.text(); alert('Error: '+txt); }
+      });
+
+      // show admin area if logged in as admin (best-effort): try to call participants list
+      async function loadParticipants(){
+        const token = localStorage.getItem('jwt');
+        const res = await fetch('/api/participants/list/', { headers: { 'Authorization': 'Bearer '+token } });
+        if(res.status===200){
+          const data = await res.json();
+          const el = document.getElementById('admin-participants');
+          el.innerHTML = '<ul>' + data.participants.map(p => `<li>${p.id} - ${p.name} (${p.email}) - event ${p.event_id}</li>`).join('') + '</ul>';
+        } else {
+          document.getElementById('admin-participants').innerHTML = '<em>Not authorized to view participants</em>';
+        }
+      }
+
+      async function checkAdmin(){
+        const token = localStorage.getItem('jwt');
+        if(!token) { loadEvents(); return; }
+        const res = await fetch('/api/participants/list/', { headers: { 'Authorization': 'Bearer '+token } });
+        if(res.status===200){
+          isAdmin = true;
+          document.getElementById('admin-area').style.display='block';
+          await loadParticipants();
+        }
+        await loadEvents();
+      }
+
+      checkAdmin();
+    </script>
+  </body>
+</html>
