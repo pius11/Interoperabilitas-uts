@@ -9,112 +9,123 @@ This repository contains a small Django project that provides an Events manageme
 
 This README documents the API endpoints, auth usage, and quick run instructions.
 
-## Quick start (development)
+# UTS - API Events & Participants (Dokumentasi Bahasa Indonesia)
 
-1. Create & activate a Python virtual environment and install dependencies (example):
+Repositori ini berisi proyek Django sederhana yang menyediakan API pengelolaan Events dan UI browser. Fitur utama:
+
+- CRUD Events (create/update/delete hanya untuk admin)
+- Pendaftaran Participant (publik)
+- Dashboard admin untuk melihat/mengedit/menghapus data
+- Autentikasi berbasis JWT untuk operasi admin (tersedia custom JWT dan SimpleJWT)
+
+README ini mendokumentasikan endpoint API, cara autentikasi, dan cara cepat menjalankan proyek untuk development.
+
+## Mulai cepat (development)
+
+1. Buat dan aktifkan virtual environment serta pasang dependency (contoh):
 
 ```powershell
-# from project root (where manage.py lives)
+# dari root project (tempat manage.py)
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt   # create requirements.txt if missing: Django, djangorestframework, PyJWT, djangorestframework-simplejwt
+pip install -r requirements.txt   # isi requirements.txt dengan: Django, djangorestframework, PyJWT, djangorestframework-simplejwt
 ```
 
-2. Run migrations and create admin (management command provided):
+2. Jalankan migrasi dan buat admin (sudah tersedia management command):
 
 ```powershell
 python .\manage.py makemigrations
 python .\manage.py migrate
-# create a default admin user (script may already create admin)
+# buat user admin default (opsional)
 python .\manage.py create_admin --username admin --password admin123 --email admin@example.com
 ```
 
-3. Start development server:
+3. Jalankan development server:
 
 ```powershell
 python .\manage.py runserver
 ```
 
-Open the UI in a browser:
+Buka UI di browser:
 
 - Main UI: `http://127.0.0.1:8000/ui/`
 - Login: `http://127.0.0.1:8000/ui/login/`
 - Register: `http://127.0.0.1:8000/ui/register/`
 - Admin dashboard: `http://127.0.0.1:8000/ui/admin-dashboard/`
 
-## Authentication
+## Autentikasi
 
-- There are two auth methods supported:
+- Terdapat dua metode auth yang didukung:
 
-  - Custom JWT issued by `/api/auth/login/` and `/api/auth/register/` (the UI uses these). The token payload contains `username` and `exp`.
-  - SimpleJWT endpoints are available at `/api/token/` and `/api/token/refresh/` (DRF SimpleJWT)
+  - Custom JWT yang dihasilkan oleh `/api/auth/login/` dan `/api/auth/register/` (UI menggunakan ini). Token membawa klaim `username` dan `exp`.
+  - SimpleJWT (DRF) tersedia di `/api/token/` dan `/api/token/refresh/`.
 
-- Admin-only endpoints require a valid Bearer token in the `Authorization` header:
+- Endpoint yang hanya untuk admin memerlukan header Bearer token:
 
   Authorization: Bearer <token>
 
-- A legacy header `X-ADMIN-TOKEN` is also supported for admin checks if `ADMIN_TOKEN` is set in `settings.py`.
+- Header legacy `X-ADMIN-TOKEN` juga didukung jika `ADMIN_TOKEN` di-set di `settings.py`.
 
-## API Endpoints
+## Endpoint API
 
-All endpoints return JSON unless otherwise noted.
+Semua endpoint mengembalikan JSON kecuali disebutkan lain.
 
 ### Events
 
 - GET /api/events/list/
 
-  - Description: List all events
-  - Auth: none
+  - Deskripsi: Daftar semua event
+  - Auth: tidak
   - Response: { "events": [ {id, title, date, location, quota}, ... ] }
 
 - POST /api/events/create/
 
-  - Description: Create a new event
+  - Deskripsi: Buat event baru
   - Auth: admin (Bearer JWT)
   - Payload JSON: { "title": string, "date": "YYYY-MM-DD", "location": string, "quota": int }
-  - Response: created event JSON (201)
+  - Response: event yang dibuat (201)
 
 - GET /api/events/<event_id>/read/
 
-  - Description: Get event detail
-  - Auth: none
+  - Deskripsi: Detail event
+  - Auth: tidak
 
 - PUT/PATCH /api/events/<event_id>/update/
 
-  - Description: Update event (admin)
+  - Deskripsi: Update event (admin)
   - Auth: admin
-  - Payload JSON: any of { title, date, location, quota }
+  - Payload JSON: salah satu atau beberapa dari { title, date, location, quota }
 
 - DELETE /api/events/<event_id>/delete/
-  - Description: Delete event (admin)
+  - Deskripsi: Hapus event (admin)
   - Auth: admin
 
-Note: `quota` field in this project is treated as remaining seats (decremented on registration). See notes below.
+Catatan: field `quota` pada implementasi ini diperlakukan sebagai sisa kursi (remaining seats). Lihat bagian catatan.
 
 ### Participants
 
 - POST /api/participants/register/
 
-  - Description: Register (create) a participant for an event
-  - Auth: none (public)
+  - Deskripsi: Daftarkan participant ke sebuah event (publik)
+  - Auth: tidak
   - Payload JSON: { "name": string, "email": string, "event_id": int }
-  - Behavior: validates unique email per event and checks remaining quota; on success, participant is created and event.quota is decremented.
+  - Perilaku: melakukan validasi email unik per event dan memeriksa sisa quota; jika berhasil, participant dibuat dan `event.quota` dikurangi satu.
 
 - GET /api/participants/list/
 
-  - Description: List participants (admin)
+  - Deskripsi: Daftar participants (admin)
   - Auth: admin
 
 - PUT/PATCH /api/participants/<participant_id>/update/
 
-  - Description: Admin update participant (including move to another event)
+  - Deskripsi: Update participant oleh admin (termasuk memindahkan ke event lain)
   - Auth: admin
-  - Behavior: when changing event, the implementation adjusts `quota` (decrement target, increment source) and validates target has remaining seats.
+  - Perilaku: bila mengubah event, kode akan mengatur `quota` (mengurangi quota target, menambah quota sumber) dan memvalidasi target memiliki sisa kursi.
 
 - DELETE /api/participants/<participant_id>/delete/
-  - Description: Admin delete participant
+  - Deskripsi: Hapus participant (admin)
   - Auth: admin
-  - Behavior: when participant is deleted, event.quota is incremented (if not null).
+  - Perilaku: saat dihapus, `event.quota` akan ditambah satu (jika tidak null).
 
 ### Auth
 
@@ -130,45 +141,45 @@ Note: `quota` field in this project is treated as remaining seats (decremented o
 
 - GET /api/auth/me/
 
-  - Description: Validate Bearer token and return current user info
+  - Deskripsi: Validasi Bearer token dan kembalikan info user saat ini
   - Auth: Bearer token
   - Response: { "id": int, "username": string, "email": string, "category": "user"|"admin" }
 
-- Token endpoints (SimpleJWT):
-  - POST /api/token/ (obtain pair)
+- Token SimpleJWT:
+  - POST /api/token/ (dapatkan token)
   - POST /api/token/refresh/ (refresh)
 
-## UI routes
+## Route UI
 
-- `/ui/` - main UI (register + events table)
-- `/ui/login/` - login page (stores JWT in localStorage)
-- `/ui/register/` - register page (stores JWT in localStorage)
-- `/ui/admin-dashboard/` - admin dashboard (requires admin token in localStorage)
+- `/ui/` - UI utama (form registrasi + tabel events)
+- `/ui/login/` - halaman login (menyimpan token di localStorage)
+- `/ui/register/` - halaman register (menyimpan token di localStorage)
+- `/ui/admin-dashboard/` - dashboard admin (menggunakan token admin di localStorage)
 
-Notes: Login/Register pages detect an existing admin token and automatically redirect to the admin dashboard.
+Catatan: halaman Login/Register akan memeriksa token yang tersimpan dan otomatis redirect ke dashboard admin bila token tersebut milik admin.
 
-## Data & Quota behavior
+## Data & Perilaku Quota
 
-- Current implementation treats `Event.quota` as remaining seats. When a participant registers, the code decrements `event.quota` by 1; when a participant is deleted, `event.quota` is incremented by 1. When a participant is moved between events, quotas are adjusted accordingly.
-- Caveats: This approach is convenient but may be vulnerable to race conditions under high concurrency. For production, consider:
-  - storing both `capacity` and `remaining`,
-  - using database transactions and row-level locking for atomic decrement operations,
-  - or deriving remaining seats as `capacity - participants_count`.
+- Implementasi saat ini memperlakukan `Event.quota` sebagai sisa kursi (remaining seats). Ketika participant mendaftar, `event.quota` dikurangi 1; saat participant dihapus, `event.quota` ditambah 1. Saat participant dipindahkan antar event, quota disesuaikan.
+- Catatan penting: pendekatan ini sederhana tetapi rentan terhadap race condition saat banyak request bersamaan. Untuk produksi, pertimbangkan:
+  - menyimpan `capacity` dan `remaining` terpisah,
+  - menggunakan transaksi database / row-level locking untuk operasi decrement yang atomik,
+  - atau menghitung sisa kursi sebagai `capacity - participants_count`.
 
-## Management commands
+## Management command
 
 - `python manage.py create_admin --username <username> --password <password> --email <email>`
-  - Creates a Django superuser (or ensures it exists) and an `AppUser` with category `admin` used by the app.
+  - Membuat superuser Django (atau memastikan sudah ada) dan `AppUser` dengan category `admin` untuk kebutuhan aplikasi.
 
-## Examples (PowerShell)
+## Contoh (PowerShell)
 
-Register a participant (public):
+Daftarkan participant (publik):
 
 ```powershell
 Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/api/participants/register/ -Body (ConvertTo-Json @{name='Alice'; email='a@example.com'; event_id=1}) -ContentType 'application/json'
 ```
 
-Login and use token for admin calls:
+Login dan gunakan token untuk panggilan admin:
 
 ```powershell
 $resp = Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/api/auth/login/ -Body (ConvertTo-Json @{username='admin'; password='admin123'}) -ContentType 'application/json'
@@ -176,17 +187,18 @@ $token = $resp.token
 Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/api/events/create/ -Headers @{ Authorization = "Bearer $token" } -Body (ConvertTo-Json @{title='Test'; date='2025-10-24'; location='Room 1'; quota=10}) -ContentType 'application/json'
 ```
 
-## Testing & debugging tips
+## Tips testing & debugging
 
-- If you see `OperationalError: no such table`, run `makemigrations` and `migrate`.
-- If JWT verification fails, ensure `settings.JWT_SECRET` / `JWT_ALGORITHM` align with the token issuer. The `me` endpoint expects `username` in token payload for the project's custom JWT token. If you use SimpleJWT's access token, `me` may need to read `user_id` claim instead.
+- Jika muncul error `OperationalError: no such table`, jalankan `makemigrations` dan `migrate`.
+- Jika verifikasi JWT gagal, periksa `settings.JWT_SECRET` / `JWT_ALGORITHM` agar sesuai dengan token issuer. Endpoint `me` mengharapkan klaim `username` pada token custom yang digunakan oleh aplikasi ini. Jika menggunakan token dari SimpleJWT, perlu menyesuaikan pembacaan klaim `user_id`.
 
-## Next improvements (suggestions)
+## Peningkatan yang Disarankan
 
-- Use DRF serializers and viewsets for clearer validation and consistent error responses.
-- Implement atomic/db-level decrement for quotas to avoid race conditions.
-- Store tokens securely (HttpOnly cookies + refresh tokens) for production instead of localStorage.
+- Gunakan DRF serializers & viewsets untuk validasi yang lebih jelas dan respons error yang konsisten.
+- Implementasikan decrement quota secara atomik di level DB untuk menghindari race condition.
+- Simpan token secara lebih aman (HttpOnly cookie + refresh token) untuk produksi alih-alih localStorage.
 
 ---
 
+Jika Anda mau, saya bisa: membuat `requirements.txt`, menambahkan OpenAPI/Swagger, mengonversi API ke DRF viewsets, atau mengubah penanganan quota menjadi `capacity` + sisa yang dihitung. Mau yang mana saya lanjutkan?
 If you'd like, I can: add `requirements.txt`, add a more formal OpenAPI/Swagger spec, convert APIs to DRF viewsets, or change quota handling to `capacity` + derived remaining. Tell me which one to do next.
